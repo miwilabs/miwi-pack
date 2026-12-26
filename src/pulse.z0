@@ -1,5 +1,14 @@
 // Eight lanes for large inputs. The header determines each raw length.
 fn pulse(w:*u8,len:i64,read:i64) -> i64{
+ if len>=64{
+  let sig:*i32=w
+  if read==1&&(sig[0] as i64)==877678413{return stripe(w,len,0,0,1)}
+  if read==1&&(sig[0] as i64)==860901197{return sparse(w,len,1)}
+  if read==0&&(sig[0] as i64)==1179011410{
+   let result:i64=sparse(w,len,0)
+   if result>=0{return result}
+  }
+ }
  let mut n:i64=len
  let mut lag:i64=0
  let mut width:i64=0
@@ -44,7 +53,7 @@ fn pulse(w:*u8,len:i64,read:i64) -> i64{
  let mut lanes:i64=8
  if lag>0{lanes=4}
  if n<524288{lanes=1}
- if commit(w+330000000,n+64)==0{return 28}
+ if read==1&&commit(w+330000000,n+64)==0{return 28}
  if commit(w+140000000,2*n+64)==0{return 28}
  if read==0&&commit(w+70000000,n+40000)==0{return 28}
  let mut pos:i64=32
@@ -60,6 +69,7 @@ fn pulse(w:*u8,len:i64,read:i64) -> i64{
   q[3]=width
   q[4]=(w+140000000+2*off) as i64
   q[5]=(w+330000000+off) as i64
+  if read==0{q[5]=(w+140000000+2*off+amount) as i64}
   q[6]=(w+70000000+off+4096*k) as i64
   q[7]=(p+4096) as i64
   q[13]=(w+300000000+800000*k) as i64
@@ -106,6 +116,9 @@ fn pulse(w:*u8,len:i64,read:i64) -> i64{
  }
  return 0
 }
+
+
+
 
 
 

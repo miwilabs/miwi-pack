@@ -1,0 +1,162 @@
+// One symbol per BGR triple. The small cube has 225 entries, centered on zero.
+// Escape 127 is followed in the separate tail by (B-G,G,R-G), modulo 256.
+fn triples(x:*u8,groups:i64,y:*u8) -> i64 native64{
+0xce8948575653 6
+0xc3894cc7894c 6
+0xd28548d00149 6
+0x00000071840f 6
+0x44014ebe0f44 6
+0xbe0f4416be0f 6
+0x45ca2945025e 6
+0x04418d41cb29 6
+0x2f870f08f883 6
+0x428d41000000 6
+0x870f04f88302 6
+0x8d4100000022 6
+0x0f04f8830243 6
+0x410000001587 6
+0x148d4719c16b 6
+0x0144d0014492 6
+0x0012e90788d8 6
+0x457f07c60000 6
+0x014888451088 6
+0x834902588845 6
+0x03c6834803c0 6
+0xcaff48c7ff48 6
+0x4cffffff86e9 6
+0x5fd82948c089 6
+0xc35b5e 3
+}
+fn untriples(y:*u8,groups:i64,x:*u8,lookup:*i32,bytes:i64) -> i64 native64{
+0xce8948575653 6
+0x1c8d48c7894c 6
+0x4024548b4c11 6
+0xde3948ca0149 6
+0x00000055830f 6
+0xc6ff4806b60f 6
+0x12840f7ff883 6
+0x048b41000000 6
+0xe8c107896681 6
+0x27e902478810 6
+0x438d48000000 6
+0x870fd0394c03 6
+0x438a00000035 6
+0x038a01478801 6
+0x8a0788014302 6
+0x880143020243 6
+0x03c383480247 6
+0xff4803c78348 6
+0xffffa2850fca 6
+0x940fd3394cff 6
+0x02e9c0b60fc0 6
+0x5fc031000000 6
+0xc35b5e 3
+}
+
+// Dense path. Independent entropy tables per chunk, with a shared temporal history.
+fn stripe(w:*u8,bytes:i64,lag0:i64,align:i64,read:i64) -> i64{
+ let delta:*u8=w+110000000
+ let codes:*u8=w+120000000
+ let model:*u8=w+130000000
+ let lut:*i32=w+131000000
+ let stage:*u8=w+140000000
+ let verify:*u8=w+150000000
+ let mut arc:*u8=w+90000000
+ let mut out:*u8=w
+ let mut n:i64=bytes
+ let mut lag:i64=lag0
+ let mut begin:i64=align
+ if read==1{
+  arc=w
+  out=w+200000000
+  let info:*i64=arc
+  n=info[1]
+  lag=info[2]
+  begin=info[3]
+ }
+ if n<4096||n>29000000||lag<4096||lag>n||begin<0||begin>2{return 4}
+ if commit(delta,1800000)==0||commit(codes,4800000)==0||commit(model,1100000)==0||commit(stage,2500000)==0||commit(verify,1800000)==0{return 28}
+ let header:*i64=arc
+ let stop:i64=n-(n-begin)%3
+ if read==1{
+  if commit(out,n)==0{return 28}
+  copyto(out,arc+48,begin)
+  copyto(out+stop,arc+52,n-stop)
+ }else{
+  if commit(arc,10000000)==0{return 28}
+  header[0]=877678413
+  header[1]=n
+  header[2]=lag
+  header[3]=begin
+  header[4]=checksum(w,n)
+  copyto(arc+48,w,begin)
+  copyto(arc+52,w+stop,n-stop)
+ }
+ let mut k:i64=0
+ while k<225{
+  let g:i64=k/25-4
+  let b:i64=(g+(k/5)%5-2)&255
+  let r:i64=(g+k%5-2)&255
+  lut[(k+144)&255]=(b+((g&255)<<8)+(r<<16)) as i32
+  k+=1
+ }
+ let mut at:i64=begin
+ let mut pos:i64=64
+ while at<stop{
+  let mut count:i64=stop-at
+  if count>1800000{count=1800000}
+  let mut seed:i64=lag+begin-at
+  if seed<0{seed=0}
+  if seed>count{seed=count}
+  if read==1&&pos+4628>bytes{return 4}
+  if read==0&&pos+4628>10000000{return -1}
+  let part:*u8=arc+pos
+  let h:*i64=part
+  if read==0{
+   if seed>0{
+    copyto(delta,w+at,3)
+    subplane(delta+3,w+at+3,w+at,seed-3)
+   }
+   if count>seed{subplane(delta+seed,w+at+seed,w+at+seed-lag,count-seed)}
+   let m:i64=triples(delta,count/3,codes)
+   let table:*i64=model
+   k=0
+   while k<2304{table[k]=0
+    k+=1}
+   if maketables(codes,m,model,part+16,1)!=4096{return -1}
+   let end:*u8=stage+2499999
+   let start:i64=vemit(codes,m,end,model)
+   if start==0{return -1}
+   let length:i64=(end as i64)-start
+   if pos+4624+length>10000000{return -1}
+   h[0]=length
+   h[1]=m
+   copyto(part+4624,start,length)
+  }
+  if h[0]<4||h[0]>2400004||h[1]<count/3||h[1]>count/3+count{return 4}
+  pos+=4624+h[0]
+  if read==1&&pos>bytes{return 4}
+  k=0
+  while k<9{
+   if invertmodel(model+32768*k,part+16+512*k)!=4096{return 4}
+   k+=1
+  }
+  if vread(codes,h[1],part+4624,model,h[0])!=1{return 5}
+  if untriples(codes,count/3,delta,lut,h[1])!=1{return 5}
+  let mut dst:*u8=out+at
+  if read==0{dst=verify}
+  if seed>0{
+   copyto(dst,delta,3)
+   let mut t:i64=3
+   while t<seed{dst[t]=((dst[t-3] as i64)+(delta[t] as i64)) as u8
+    t+=1}
+  }
+  if count>seed{addplane(dst+seed,delta+seed,out+at+seed-lag,count-seed)}
+  if read==0&&samebytes(dst,w+at,count)!=1{return 5}
+  at+=count
+ }
+ if read==0{return sendall(arc,pos)}
+ if pos!=bytes||checksum(out,n)!=header[4]{return 4}
+ return sendall(out,n)
+}
+

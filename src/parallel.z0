@@ -2,7 +2,17 @@
 fn motion(raw:*u8,res:*u8,n:i64,lag:i64,width:i64,side:*u8,read:i64) -> i64{
  let mut at:i64=lag
  if at>n{at=n}
- if read==0{copyto(res,raw,at)}else{copyto(raw,res,at)}
+ if width<16||width>=at||read==1{
+  if read==0{copyto(res,raw,at)}else{copyto(raw,res,at)}
+ }else{
+  if read==0{
+   copyto(res,raw,width)
+   subplane(res+width,raw+width,raw,at-width)
+  }else{
+   copyto(raw,res,width)
+   addplane(raw+width,res+width,raw,at-width)
+  }
+ }
  let mut j:i64=0
  while at<n{
   let mut count:i64=n-at
@@ -33,7 +43,7 @@ fn motion(raw:*u8,res:*u8,n:i64,lag:i64,width:i64,side:*u8,read:i64) -> i64{
       choice=k
       dist=d}
     }else{
-     if k==(side[j] as i64){dist=d
+     if k==((side[j] as i64)&15){dist=d
       best=0}
     }
    }
@@ -43,7 +53,29 @@ fn motion(raw:*u8,res:*u8,n:i64,lag:i64,width:i64,side:*u8,read:i64) -> i64{
   if read==0{
    side[j]=choice as u8
    subplane(res+at,raw+at,raw+at-dist,count)
-  }else{addplane(raw+at,res+at,raw+at-dist,count)}
+   if width>=16&&count>width{
+    let mut straight:i64=0
+    let mut vertical:i64=0
+    let mut pos:i64=width
+    while pos<count{
+     let value:i64=res[at+pos] as i64
+     straight+=magnitude(((value+128)&255)-128)
+     vertical+=magnitude(((value-(res[at+pos-width] as i64)+128)&255)-128)
+     pos+=count/256+1
+    }
+    if vertical*10<straight*9{
+     side[j]=(choice+16) as u8
+     subplane(res+n+at+width,res+at+width,res+at,count-width)
+     copyto(res+at+width,res+n+at+width,count-width)
+    }
+   }
+  }else{
+   if (side[j] as i64)>=16{
+    if read!=2||width<16||width>=count{return -1}
+    addplane(res+at+width,res+at+width,res+at,count-width)
+   }
+   addplane(raw+at,res+at,raw+at-dist,count)
+  }
   at+=count
   j+=1
  }
@@ -51,7 +83,10 @@ fn motion(raw:*u8,res:*u8,n:i64,lag:i64,width:i64,side:*u8,read:i64) -> i64{
 }
 fn normalize(n:i64,model:*i64,f:*i16) -> i64{
  let mut i:i64=0
- if n==0{f[0]=4096 as i16
+ if n==0{
+  while i<256{f[i]=0 as i16
+   i+=1}
+  f[0]=4096 as i16
   return 4096}
  let mut used:i64=0
  i=0
@@ -120,11 +155,12 @@ fn unlane(out:*u8,buf:*u8,n:i64,lag:i64,width:i64,model:*i64,a:*u8,sz:i64) -> i6
   let mut data:*u8=out
   let mut m:i64=n
   let mode:i64=h[2]&255
-  if mode!=1{
+  let mut inverse:i64=1
+  if h[2]==4&&lag>0{inverse=2}else{if mode!=1{
    m=h[2]>>8
    if lag!=0||m<=0||m>n||(mode!=2&&mode!=3){return 0}
    data=buf
-  }else{if h[2]!=1{return 0}}
+  }else{if h[2]!=1{return 0}}}
   if lag>0{side=(n-1)/lag+4096
    data=buf}
   if sz<540+side{return 0}
@@ -141,7 +177,7 @@ fn unlane(out:*u8,buf:*u8,n:i64,lag:i64,width:i64,model:*i64,a:*u8,sz:i64) -> i6
   }
   if mode==2&&expandlz(buf,m,out,n)!=1{return 0}
   if mode==3&&(n%2!=0||undelta16(buf,m,out,n)!=1){return 0}
-  if lag>0&&motion(out,buf,n,lag,width,a+4632,1)!=side-4096{return 0}
+  if lag>0&&motion(out,buf,n,lag,width,a+4632,inverse)!=side-4096{return 0}
  }
  if checksum(out,n)!=h[1]{return 0}
  return 1
@@ -170,6 +206,7 @@ fn worker(job:*i64) -> i64{
  }
  let mut m:i64=n
  let mut choice:i64=1
+ if lag>0{choice=4}
  if lag==0{
   let size:i64=tokenize(src,n,buf,job[13])
   if size!=0&&magnitude(size)<n{
@@ -214,6 +251,8 @@ fn launchlane(job:*i64) -> i64 native64{
 7 0
 0xc338c48348 5
 }
+
+
 
 
 

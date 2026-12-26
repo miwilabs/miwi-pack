@@ -20,6 +20,24 @@ public static class Tests {
             Expect(File.ReadAllBytes(restored).SequenceEqual(bytes));
             Reject(()=>Archive.ProcessFile(path,false,false,null));
         }
+        // Synthetic RIFF fixture with two different temporal change densities.
+        foreach(bool dense in new[]{false,true}) {
+            const int plane=98304, stride=plane+8;
+            var data=new byte[64+stride*32];
+            BitConverter.GetBytes(1179011410).CopyTo(data,0);
+            for(int f=0;f<32;f++){
+                int at=56+f*stride;
+                BitConverter.GetBytes(1650733104).CopyTo(data,at);
+                BitConverter.GetBytes(plane).CopyTo(data,at+4);
+                if(dense) for(int i=0;i<plane;i++)data[at+8+i]=(byte)f;
+            }
+            string raw=Path.Combine(folder,dense?"dense.avi":"sparse.avi");
+            File.WriteAllBytes(raw,data);
+            string packed=Archive.ProcessFile(raw,false,false,null);
+            Expect(BitConverter.ToInt32(File.ReadAllBytes(packed),0)==(dense?877678413:860901197));
+            Expect(File.ReadAllBytes(Archive.ProcessFile(packed,true,false,null)).SequenceEqual(data));
+        }
+        Console.WriteLine("PASS MOP3 and MOP4 desktop round trips");
         File.WriteAllText(name,String.Concat(Enumerable.Repeat("test data for MIWI Pack ",50000)));
         string locked=Archive.ProcessFile(name,false,true,pass);
         byte[] original=File.ReadAllBytes(locked);

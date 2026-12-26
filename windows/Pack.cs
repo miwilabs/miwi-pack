@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// Modified for Prism 0.3.0. Original under Apache-2.0. Changes under PolyForm-Noncommercial-1.0.0.
 using System;
 using System.IO;
 using System.Linq;
@@ -9,8 +9,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 
-[assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
-[assembly:System.Reflection.AssemblyProduct("MIWI Pack")]
+[assembly:System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly:System.Reflection.AssemblyProduct("MIWI Pack Prism")]
 
 public static class Archive {
     const int Limit = 64000000;
@@ -56,9 +56,9 @@ public static class Archive {
             } finally { Array.Clear(keys,0,keys.Length); }
         }
     }
-    static byte[] Run(byte[] input,bool unpack,bool frame=false) {
+    static byte[] Run(byte[] input,bool unpack) {
         string dir=AppDomain.CurrentDomain.BaseDirectory;
-        var info=new ProcessStartInfo(Path.Combine(dir,unpack?"Restore.exe":frame?"Frame.exe":"Pulse.exe")){
+        var info=new ProcessStartInfo(Path.Combine(dir,unpack?"Restore.exe":"Pulse.exe")){
             WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardInput=true,RedirectStandardOutput=true};
         using(var p=Process.Start(info))
@@ -73,7 +73,6 @@ public static class Archive {
                     result.Write(buffer,0,count);
                 }
                 writer.GetAwaiter().GetResult(); p.WaitForExit();
-                if(frame && p.ExitCode==34) return Run(input,false,false);
                 if(p.ExitCode!=0) throw new InvalidDataException("Codec rejected the file. Check the archive and available memory.");
                 return result.ToArray();
             } finally { if(!p.HasExited) p.Kill(); }
@@ -92,7 +91,7 @@ public static class Archive {
             if(password) source=Protect(source,pass,true);
             if(source.Length<32 || source.Length>Limit+224) throw new InvalidDataException("Invalid archive length.");
         }
-        var output=Run(source,restore,!restore && file.EndsWith(".avi",StringComparison.OrdinalIgnoreCase));
+        var output=Run(source,restore);
         if(!restore && password) output=Protect(output,pass,false);
         // Same-directory, no-replace rename. Never write decrypted content on failed authentication.
         string tmp=destination+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -124,12 +123,12 @@ class PackWindow : Form {
         status.Text=ask?"Keep your password safe. There is no recovery service.":"The original stays in place. Existing outputs are never replaced.";
     }
     public PackWindow(string[] args) {
-        Text="MIWI Pack"; Font=new Font("Segoe UI",10);
+        Text="MIWI Pack Prism"; Font=new Font("Segoe UI",10);
         AutoScaleMode=AutoScaleMode.Dpi; ClientSize=new Size(596,390); StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false; BackColor=Color.White;
         var title=new Label(); title.Font=new Font("Segoe UI",19,FontStyle.Bold);
-        Place(title,26,16,550,46,"MIWI Pack");
-        Place(new Label(),29,66,545,24,"Lossless compression   /   Offline   /   64 MB limit   /   AVI uses compact mode");
+        Place(title,26,16,550,46,"MIWI Pack Prism");
+        Place(new Label(),29,66,545,24,"Lossless compression   /   Offline   /   64 MB limit   /   Noncommercial edition");
         Place(pathBox,30,103,431,30,args.Length==2?args[1]:"");
         Place(browse,470,100,96,32,"Browse...");
         mode.DropDownStyle=ComboBoxStyle.DropDownList;

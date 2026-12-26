@@ -1,0 +1,191 @@
+// MOP3. Sparse frame differencing with original interleaved bytes preserved.
+// Skip identical 16-byte spans; finish with a bounded scalar comparison.
+fn equalrun(a:*u8,b:*u8,n:i64) -> i64 native64{
+0x10f88349c031 6
+0x0000002d820f 6
+0xf301046f0ff3 6
+0x0f66020c6f0f 6
+0xd70f4466c174 6
+0xfffff98141c8 6
+0x000d850f0000 6
+0x10c083480000 6
+0xc9e910e88349 6
+0xc0854dffffff 6
+0x0000001a840f 6
+0x44010cb60f44 6
+0x0b850f020c3a 6
+0xc0ff48000000 6
+0xffdde9c8ff49 6
+0xc3ffff 3
+}
+
+fn unpackdiff(out:*u8,n:i64,pos:i64,plane:i64,lag:i64,frames:i64,s:*u8,total:i64) -> i64{
+ if pos<0||plane<3||lag<plane||frames<2||pos+frames*lag>n||total<pos+plane{return 0}
+ copyto(out,s,pos+3)
+ let mut i:i64=3
+ while i<plane{
+  out[pos+i]=((s[pos+i] as i64)+(out[pos+i-3] as i64)) as u8
+  i+=1
+ }
+ let mut j:i64=pos+plane
+ let mut f:i64=1
+ while f<frames{
+  let dst:*u8=out+pos+f*lag
+  copyto(dst,out+pos+(f-1)*lag,plane)
+  i=0
+  while i<plane{
+   if j>=total{return 0}
+   let mut skip:i64=s[j] as i64
+   j+=1
+   if skip==255{
+    if j+4>total{return 0}
+    let v:*i32=s+j
+    skip=v[0] as i64
+    j+=4
+   }
+   if skip<0||skip>plane-i{return 0}
+   i+=skip
+   if i<plane{
+    if j>=total{return 0}
+    dst[i]=((dst[i] as i64)+(s[j] as i64)) as u8
+    i+=1
+    j+=1
+   }
+  }
+  f+=1
+ }
+ let gap:i64=lag-plane
+ let rest:i64=n-pos-frames*lag
+ if j+frames*gap+rest!=total{return 0}
+ f=0
+ while f<frames{
+  copyto(out+pos+plane+f*lag,s+j,gap)
+  j+=gap
+  f+=1
+ }
+ copyto(out+pos+frames*lag,s+j,rest)
+ return 1
+}
+fn readpatch(a:*u8,size:i64,out:*u8,s:*u8,mem:*u8) -> i64{
+ if size<68{return -1}
+ let h:*i64=a
+ let n:i64=h[1]
+ let len:i64=h[6]
+ if n<0||n>29000000||len<1||len>2000000{return -1}
+ let mut i:i64=2
+ while i<=5{
+  if h[i]<0||h[i]>n{return -1}
+  i+=1
+ }
+ if codec(s,len,a+64,size-64,1,mem,1)!=size-64{return -1}
+ let z:*u8=mem+1200000
+ let tag:*i64=s
+ let plain:i64=tag[0]
+ let packed:i64=tag[1]
+ if plain<1||plain>2000000||packed<=0||packed>len-16||plain+len-16-packed>2000000{return -1}
+ if expandlz(s+16,packed,z,plain)!=1{return -1}
+ copyto(z+plain,s+16+packed,len-16-packed)
+ if unpackdiff(out,n,h[2],h[3],h[4],h[5],z,plain+len-16-packed)!=1{return -1}
+ if checksum(out,n)!=h[7]{return -1}
+ return n
+}
+fn sparse(w:*u8,n:i64,read:i64) -> i64{
+ let a:*u8=w+69000000
+ let s:*u8=w+74000000
+ let mem:*u8=w+77000000
+ let out:*u8=w+82000000
+ let h:*i64=a
+ if read==1{
+  let header:*i64=w
+  if n<68||n>2000064||header[1]<0||header[1]>29000000{return 4}
+  if commit(s,2000000)==0||commit(mem,3300000)==0||commit(out,header[1]+64)==0{return 28}
+  let len:i64=readpatch(w,n,out,s,mem)
+  if len<0{return 4}
+  return sendall(out,len)
+ }
+ if n<4096||n>29000000{return -1}
+ let mut first:i64=0
+ let mut lag:i64=0
+ let mut i:i64=0
+ while i+8<n&&i<1600000&&lag==0{
+  let key:*i32=w+i
+  if (key[0] as i64)==1650733104{
+   if first==0{first=i+8}else{lag=i+8-first}
+  }
+  i+=1
+ }
+ if first==0||lag<4096||lag>1200000{return -1}
+ let size:*i32=w+first-4
+ let plane:i64=size[0] as i64
+ let frames:i64=(n-first)/lag
+ if plane<4096||plane>lag||frames<2||first+plane>1500000{return -1}
+ let tail:i64=n-first-frames*plane
+ if first+plane+tail>1900000{return -1}
+ if commit(a,2000064)==0||commit(s,2000000)==0||commit(mem,3300000)==0{return 28}
+ copyto(s,w,first+3)
+ i=3
+ while i<plane{
+  s[first+i]=((w[first+i] as i64)-(w[first+i-3] as i64)) as u8
+  i+=1
+ }
+ let mut j:i64=first+plane
+ let mut f:i64=1
+ while f<frames{
+  let now:*u8=w+first+f*lag
+  let prev:*u8=w+first+(f-1)*lag
+  i=0
+  while i<plane{
+   if j+6+tail>2000000{return stripe(w,n,lag,first%3,0)}
+   let skip:i64=equalrun(now+i,prev+i,plane-i)
+   if skip<255{s[j]=skip as u8
+    j+=1
+   }else{
+    s[j]=255 as u8
+    let v:*i32=s+j+1
+    v[0]=skip as i32
+    j+=5
+   }
+   i+=skip
+   if i<plane{
+    s[j]=((now[i] as i64)-(prev[i] as i64)) as u8
+    i+=1
+    j+=1
+   }
+  }
+  f+=1
+ }
+ f=0
+ while f<frames{
+  copyto(s+j,w+first+plane+f*lag,lag-plane)
+  j+=lag-plane
+  f+=1
+ }
+ let rest:i64=n-first-frames*lag
+ copyto(s+j,w+first+frames*lag,rest)
+ j+=rest
+ let z:*u8=mem+1200000
+ let packed:i64=lzpack(s,j-tail,z+16,mem+200000)
+ if packed+tail+16>2000000||packed<=0{return -1}
+ let tag:*i64=z
+ tag[0]=j-tail
+ tag[1]=packed
+ copyto(z+16+packed,s+j-tail,tail)
+ j=16+packed+tail
+ copyto(s,z,j)
+ h[0]=860901197
+ h[1]=n
+ h[2]=first
+ h[3]=plane
+ h[4]=lag
+ h[5]=frames
+ h[6]=j
+ h[7]=checksum(w,n)
+ let count:i64=codec(s,j,a+64,2000000,0,mem,1)
+ if count<=0||count+64>=n{return -1}
+ if commit(out,n)==0{return 28}
+ if readpatch(a,count+64,out,s,mem)!=n||samebytes(w,out,n)!=1{return 5}
+ return sendall(a,count+64)
+}
+
+
+
