@@ -1,0 +1,181 @@
+// Delta coding for little endian 16-bit samples. Escape 255 and carry both bytes for outliers.
+fn delta16(src:*u8,n:i64,out:*u8) -> i64 native64{
+0xce8948575653 6
+0x894c113c8d48 6
+0xfe3948c931c3 6
+0x00000040830f 6
+0x89440eb70f44 6
+0xc98944c829c8 6
+0xc00199c0bf0f 6
+0x0000ff3dd031 6
+0x000012820f00 6
+0x66ff00c64100 6
+0x834901488945 6
+0x000006e903c0 6
+0xff4900884100 6
+0xe902c68348c0 6
+0x894cffffffb7 6
+0x5e5fd82948c0 6
+0xc35b 2
+}
+fn undelta16(src:*u8,m:i64,out:*u8,n:i64) -> i64 native64{
+0xc1014dca0148 6
+0xc8394dd23145 6
+0x00000050830f 6
+0x51830fd13948 6
+0x01b60f000000 6
+0x00ff3dc1ff48 6
+0x0017840f0000 6
+0x41c389410000 6
+0xdbf74101e383 6
+0x41d83144e8d1 6
+0x000012e9c201 6
+0x4802c1834800 6
+0x001c870fd139 6
+0x51b70f440000 6
+0x4910894566fe 6
+0xffa7e902c083 6
+0x0fd13948ffff 6
+0xc3c0b60fc094 6
+0xc3c031 3
+}
+fn matchlen(a:*u8,b:*u8,n:i64) -> i64 native64{
+0x0fc0394cc031 6
+0x440000001783 6
+0x3a44010cb60f 6
+0x0008850f020c 6
+0xe9c0ff480000 6
+0xc3ffffffe0 5
+}
+
+// Bounded hash-chain search. Offset 0 is reserved. 255 escapes a literal.
+fn lzpack(x:*u8,n:i64,y:*u8,slots:*i32) -> i64{
+ let mut i:i64=0
+ let mut j:i64=0
+ let mut stop:i64=0
+ while i<n{
+  let mut d:i64=0
+  let mut best:i64=3
+  if i+4<=n{
+   let key:*i32=x+i
+   let index:i64=(((key[0] as i64)*2654435761)>>15)&131071
+   let mut prior:i64=(slots[index] as i64)-1
+   slots[index]=(i+1) as i32
+   slots[131072+(i&65535)]=(prior+1) as i32
+   if i>=stop{
+    let mut hops:i64=0
+    let mut cap:i64=n-i
+    if cap>354{cap=354}
+    while prior>=0&&i-prior<65536&&hops<12&&best<cap{
+     let cmp:*i32=x+prior
+     if cmp[0]==key[0]{
+      let size:i64=matchlen(x+i,x+prior,cap)
+      if size>best{best=size
+       d=i-prior}
+     }
+     prior=(slots[131072+(prior&65535)] as i64)-1
+     hops+=1
+    }
+   }
+  }
+  if i>=stop{
+   if j+4>n{return 0}
+   if d>0&&best<32&&i+best+2<n{
+    let pos:*i32=x+i+1
+    let idx:i64=(((pos[0] as i64)*2654435761)>>15)&131071
+    let mut p:i64=(slots[idx] as i64)-1
+    let mut step:i64=0
+    let mut goal:i64=best+2
+    if d<256{goal+=1}
+    while p>=0&&i+1-p<65536&&step<8&&d>0&&i+goal<n{
+     let pat:*i32=x+p
+     if pat[0]==pos[0]&&matchlen(x+p,x+i+1,goal)==goal{d=0}
+     p=(slots[131072+(p&65535)] as i64)-1
+     step+=1
+    }
+   }
+   if d>0{
+    if d<256&&best<=34{
+     y[j]=(220+best) as u8
+     y[j+1]=d as u8
+     j+=2
+    }else{
+     if best>=99{y[j]=223 as u8
+      y[j+1]=(best-99) as u8
+      j+=1
+     }else{y[j]=(best+124) as u8}
+     y[j+1]=(d&255) as u8
+     y[j+2]=(d>>8) as u8
+     j+=3
+    }
+    stop=i+best
+   }else{
+    if (x[i] as i64)>=128{y[j]=255 as u8
+     j+=1}
+    y[j]=x[i]
+    j+=1
+   }
+  }
+  i+=1
+ }
+ return j
+}
+fn expandlz(y:*u8,m:i64,x:*u8,n:i64) -> i64{
+ let mut i:i64=0
+ let mut j:i64=0
+ while j<m&&i<n{
+  let mut tag:i64=y[j] as i64
+  j+=1
+  if tag==255||tag<128{
+   if tag==255{
+    if j>=m{return 0}
+    tag=y[j] as i64
+    j+=1
+   }
+   x[i]=tag as u8
+   i+=1
+  }else{
+   let mut count:i64=tag-124
+   let mut d:i64=0
+   if tag>=224{
+    if j>=m{return 0}
+    d=y[j] as i64
+    count=tag-220
+    j+=1
+   }else{
+    if tag==223{
+     if j>=m{return 0}
+     count+=y[j] as i64
+     j+=1
+    }
+    if j+2>m{return 0}
+    d=(y[j] as i64)+256*(y[j+1] as i64)
+    j+=2
+   }
+   if d==0||d>i||i+count>n{return 0}
+   copyto(x+i,x+i-d,count)
+   i+=count
+  }
+ }
+ if j!=m||i!=n{return 0}
+ return 1
+}
+fn tokenize(x:*u8,n:i64,y:*u8,slots:*i32) -> i64{
+ if n<8192{return 0}
+ let mut i:i64=0
+ let mut text:i64=0
+ let mut close:i64=0
+ let words:*i16=x
+ while i<512{
+  let at:i64=(i*(n/2-1))/512+1
+  let a:i64=x[2*at] as i64
+  if (a>=32&&a<127)||a==10||a==13||a==9{text+=1}
+  if magnitude((words[at] as i64)-(words[at-1] as i64))<128{close+=1}
+  i+=1
+ }
+ if text>450{return lzpack(x,n,y,slots)}
+ if n%2==0&&close>360{return 0-delta16(x,n,y)}
+ return 0
+}
+
+

@@ -1,0 +1,104 @@
+// Byte rANS, scale 4096. State is kept in [2^23,2^31) after each step.
+// Encode from end to start. Each renormalization emits one byte before the cursor.
+fn emitans(data:*u8,n:i64,end:*u8,model:*i64) -> i64 native64{
+0xce8948575653 6
+0xc7894cd10148 6
+0xd32948c3894c 6
+0x00800000ba41 6
+0x4e840ff13948 6
+0xc9ff48000000 6
+0x1c8b4501b60f 6
+0xe2c1da8944c1 6
+0x820fd2394113 6
+0x394800000018 6
+0x000039860fdf 6
+0x8844cfff4800 6
+0xe908eac14117 6
+0x8b45ffffffdf 6
+0xd0894404c144 6
+0xc1f3f741d231 6
+0x0144d0010ce0 6
+0xa9e9c28941c0 6
+0x578944ffffff 6
+0xe9fc478d48fc 6
+0xc03100000002 6
+0xc35b5e5f 4
+}
+// Decode slot packs (frequency << 32) | (residual << 8) | symbol.
+fn readans(dst:*u8,n:i64,src:*u8,model:*i64,len:i64) -> i64 native64{
+0xcf8948575653 6
+0xc6894cca0148 6
+0x4840245c8b48 6
+0x48168b44f301 6
+0xd7394804c683 6
+0x0000004e840f 6
+0x0fff25d08944 6
+0xc1048b490000 6
+0x41c7ff480788 6
+0xc389490ceac1 6
+0x0f4520ebc149 6
+0x4108e8c1d3af 6
+0x00fa8141c201 6
+0xc4830f008000 6
+0xde3948ffffff 6
+0x0000002d830f 6
+0xb60f08e2c141 6
+0xff48c2094106 6
+0xffffffd8e9c6 6
+0x12850fde3948 6
+0xfa8141000000 6
+0x940f00800000 6
+0x02e9c0b60fc0 6
+0x5fc031000000 6
+0xc35b5e 3
+}
+fn histogram(src:*u8,n:i64,counts:*i64) -> i64 native64{
+0xd13948ca0148 6
+0x0000000f830f 6
+0x04ff4901b60f 6
+0xe8e9c1ff48c0 6
+0xc3c031ffffff 6
+}
+fn subplane(out:*u8,src:*u8,prior:*u8,n:i64) -> i64 native64{
+0x820f10f98349 6
+0x0ff300000026 6
+0x6f0f41f3026f 6
+0xf3c1f80f6608 6
+0xc18348017f0f 6
+0x4910c2834810 6
+0xe9834910c083 6
+0xffffffd0e910 6
+0x18840fc9854d 6
+0x41028a000000 6
+0xff480188002a 6
+0xff49c2ff48c1 6
+0xdfe9c9ff49c0 6
+0xc3c031ffffff 6
+}
+fn addplane(out:*u8,src:*u8,prior:*u8,n:i64) -> i64 native64{
+0x820f10f98349 6
+0x0ff300000026 6
+0x6f0f41f3026f 6
+0xf3c1fc0f6608 6
+0xc18348017f0f 6
+0x4910c2834810 6
+0xe9834910c083 6
+0xffffffd0e910 6
+0x18840fc9854d 6
+0x41028a000000 6
+0xff4801880002 6
+0xff49c2ff48c1 6
+0xdfe9c9ff49c0 6
+0xc3c031ffffff 6
+}
+fn waitlane(h:i64) -> i64 native64{
+0x28ec8348 4
+0xffffffffba 5
+8 0
+0xc328c48348 5
+}
+fn closelane(h:i64) -> i64 native64{
+0x28ec8348 4
+5 0
+0xc328c48348 5
+}

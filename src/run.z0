@@ -1,0 +1,132 @@
+// The portable recipe contains only four integer choices, a format tag, and a check.
+fn recipe(p:*i64,h:*i64) -> i64{
+ p[0]=90173001
+ p[1]=h[2]
+ p[2]=h[3]
+ p[3]=h[4]
+ p[4]=h[6]
+ p[5]=p[1]*997+p[2]*31+p[3]*6703+p[4]
+ return 48
+}
+fn readrecipe(p:*i64,h:*i64) -> i64{
+ if p[0]!=90173001||p[1]<0||p[1]>7||p[1]==5||p[2]<1||p[2]>64000000||p[3]<1||p[3]>64000000||p[4]<0||p[4]>1{return 0}
+ if p[5]!=p[1]*997+p[2]*31+p[3]*6703+p[4]{return 0}
+ h[2]=p[1]
+ h[3]=p[2]
+ h[4]=p[3]
+ h[6]=p[4]
+ return 1
+}
+fn compress(w:*u8,n:i64,a:*u8,b:*u8,mem:*u8,cutoff:i64) -> i64{
+ let h:*i64=a
+ h[0]=827346765
+ h[1]=n
+ h[7]=checksum(w,n)
+ let mut m:i64=0
+ if h[2]==0{
+  h[5]=n
+  return codec(w,n,a+64,cutoff,0,mem,h[6])
+ }
+ if h[2]==4{m=dictionary(w,b,n,65000000,0,mem)}else{if h[2]==6{m=rotate(w,b,n,0,mem)}else{
+  if h[2]==7{m=words(w,b,n,h[4],0)}else{m=transform(w,b,n,h[2],h[3],h[4],0)}}}
+ let mut len:i64=0
+ if m>0{len=codec(b,m,a+64,cutoff,0,mem,h[6])}
+ h[5]=m
+ if len<=0||len>=cutoff{return 0}
+ return len
+}
+fn verified(w:*u8,n:i64,a:*u8,len:i64,tmp:*u8,b:*u8,mem:*u8) -> i64{
+ if recover(a,len+64,tmp,b,mem)!=n{return 0}
+ return samebytes(w,tmp,n)
+}
+fn different(p:*i64,q:*i64) -> i64{
+ if p[2]!=q[2]||p[3]!=q[3]||p[4]!=q[4]||p[6]!=q[6]{return 1}
+ return 0
+}
+fn finish(w:*u8,n:i64,read:i64,seed:i64) -> i64{
+ let mut a:*u8=w+65000000
+ let b:*u8=w+131000000
+ let tmp:*u8=w+200000000
+ let mut other:*u8=w+270000000
+ let mem:*u8=w+340000000
+ if read==1{
+  if n<64{return 4}
+  let header:*i64=w
+  if header[1]<0||header[1]>64000000||header[5]<0||header[5]>65000000{return 4}
+  let mut space:i64=25690624
+  if header[6]==1{space=17000000}
+  if commit(a,header[1]+64)==0||commit(b,header[5]+64)==0||commit(mem,space)==0{return 28}
+  let count:i64=recover(w,n,a,b,mem)
+  if count<0{return 4}
+  return sendall(a,count)
+ }
+ if n>64000000{return 7}
+ let h:*i64=a
+ let mut span:i64=n*2+512
+ if span>65000000{span=65000000}
+ if commit(a,n+128)==0||commit(b,span)==0||commit(tmp,n+128)==0||commit(other,n+128)==0||commit(mem,25690624)==0||commit(w+420000000,128)==0{return 28}
+ let q:*i64=other
+ let sample:i64=search(w,n,h,b,tmp,mem,seed,q)
+ if h[6]==1{
+  let drop:i64=releasepages(mem,25690624)
+  if commit(mem,17000000)==0{return 28}
+ }
+ let mut len:i64=compress(w,n,a,b,mem,n)
+ if len<=0{
+  len=n
+  h[2]=5
+  h[5]=n
+  let mut i:i64=0
+  while i<n{a[64+i]=w[i]
+   i+=1}
+ }
+ if verified(w,n,a,len,tmp,b,mem)==0{return 5}
+ let mut turn:i64=0
+ while turn<2{
+  let mut test:i64=1
+  if turn==1{
+   test=0
+   if read==3{
+    let path:*u8=w+420000000
+    path[0]=108 as u8
+    path[1]=101 as u8
+    path[2]=97 as u8
+    path[3]=114 as u8
+    path[4]=110 as u8
+    path[5]=46 as u8
+    path[6]=109 as u8
+    path[7]=112 as u8
+    path[8]=114 as u8
+    path[9]=0 as u8
+    if readlocal(path,path+32,49)!=48{return 24}
+    if readrecipe(path+32,other)==0{return 25}
+    test=1
+   }
+  }
+  if test==1&&different(a,other)==1{
+   if commit(mem,25690624)==0{return 28}
+   let challenge:i64=compress(w,n,other,b,mem,len)
+   if challenge>0&&challenge<len{
+    if verified(w,n,other,challenge,tmp,b,mem)==1{
+     let swap:*u8=other
+     other=a
+     a=swap
+     len=challenge
+    }
+   }
+  }
+  turn+=1
+ }
+ if read==2{
+  let selected:*i64=a
+  if selected[2]==5{return 26}
+  let length:i64=recipe(tmp,selected)
+  return sendall(tmp,length)
+ }
+ if read==4&&len+64>=n{return 27}
+ return sendall(a,len+64)
+}
+
+
+
+

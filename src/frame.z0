@@ -1,0 +1,11 @@
+ if lag==1{return -1}
+ h[2]=1
+ h[3]=lag
+ h[4]=1
+ h[6]=1
+ backup[2]=1
+ backup[3]=lag
+ backup[4]=1
+ backup[6]=1
+ return 0
+}

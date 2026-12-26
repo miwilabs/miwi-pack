@@ -1,0 +1,107 @@
+fn magnitude(x:i64) -> i64{
+ if x<0{return 0-x}
+ return x
+}
+// Difference of local gradients, optionally in the temporal residual plane.
+fn transform(src:*u8,dst:*u8,n:i64,op:i64,lag:i64,row:i64,reverse:i64) -> i64 {
+ let mut i:i64=0
+ while i<n {
+  let mut guess:i64=0
+  if i>=lag {guess=src[i-lag] as i64}
+  if op==0 {guess=0}
+  if op>=2&&i>row{
+   let mut left:i64=src[i-1] as i64
+   let mut top:i64=src[i-row] as i64
+   let mut corner:i64=src[i-row-1] as i64
+   if op==3&&i>lag+row{
+    left-=src[i-1-lag] as i64
+    top-=src[i-row-lag] as i64
+    corner-=src[i-row-1-lag] as i64
+   }else{guess=0}
+   let mut diff:i64=left+top-corner
+   if diff>left&&diff>top{
+    diff=left
+    if top>left{diff=top}
+   }
+   if diff<left&&diff<top{
+    diff=left
+    if top<left{diff=top}
+   }
+   guess+=diff
+   if guess<0{guess=0}
+   if guess>255{guess=255}
+  }
+  if reverse==0{
+   let mut d:i64=(src[i] as i64)-guess
+   if d<0{d=0-2*d-1}else{d=d*2}
+   if op==0{d=src[i] as i64}else{
+    if d>=256{d=511-d}
+   }
+   dst[i]=d as u8
+  }else{
+   let mut d:i64=dst[i] as i64
+   if op!=0{
+    if (d&1)==1{d=0-(d+1)/2}else{d=d/2}
+   }
+   src[i]=((guess+d+256)&255) as u8
+  }
+  i+=1
+ }
+ return n
+}
+// Keyed by the preceding four decoded bytes. No per-match address is sent.
+fn dictionary(src:*u8,dst:*u8,n:i64,limit:i64,reverse:i64,slots:*i32) -> i64{
+ let mut i:i64=0
+ while i<1048576{slots[i]=0 as i32
+  i+=1}
+ i=0
+ let mut j:i64=0
+ while i<n{
+  let mut from:i64=0
+  if i>=4{
+   let key:i64=(((src[i-4] as i64)*257+(src[i-3] as i64))*257+(src[i-2] as i64))*257+(src[i-1] as i64)
+   let slot:i64=((key*1000003)>>10)&1048575
+   from=slots[slot] as i64
+   slots[slot]=i as i32
+  }
+  if reverse==0{
+   if j+2>limit{return -1}
+   let mut count:i64=0
+   if from>0{
+    while count<258&&i+count<n&&src[from+count]==src[i+count]{count+=1}
+   }
+   if count>=5{
+    dst[j]=255 as u8
+    dst[j+1]=(count-3) as u8
+    j+=2
+    i+=count
+   }else{
+    dst[j]=src[i]
+    j+=1
+    if (src[i] as i64)==255{dst[j]=0 as u8
+     j+=1}
+    i+=1
+   }
+  }else{
+   if j>=limit{return -1}
+   let mut v:i64=dst[j] as i64
+   j+=1
+   if v==255{
+    if j>=limit{return -1}
+    let mut len:i64=dst[j] as i64
+    j+=1
+    if len>0{
+     if from==0||i+len+3>n{return -1}
+     len+=3
+     while len>0{src[i]=src[from]
+      from+=1
+      i+=1
+      len-=1}
+    }else{src[i]=255 as u8
+     i+=1}
+   }else{src[i]=v as u8
+    i+=1}
+  }
+ }
+ return j
+}

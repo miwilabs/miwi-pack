@@ -1,0 +1,190 @@
+fn sendall(p:*u8,n:i64) -> i64{
+ let mut i:i64=0
+ while i<n{
+  let wrote:i64=channel(p+i,n-i,1)
+  if wrote<=0{return 9}
+  i+=wrote
+ }
+ return 0
+}
+fn checksum(p:*u8,n:i64) -> i64 native64{
+0x4808c26dc2b8 6
+0x73d13948ca01 6
+0x4c01b60f4413 6
+0x93c06948c031 6
+0xc1ff48010001 6
+0xf0ba0f48e8eb 6
+0xc33f 2
+}
+fn copyto(dest:*u8,src:*u8,n:i64) -> i64 native64{
+0x48cf89485756 6
+0xf3c1894cd689 6
+0xc35e5fc031a4 6
+}
+fn samebytes(dest:*u8,src:*u8,n:i64) -> i64 native64{
+0x48cf89485756 6
+0x31c1894cd689 6
+0xc0940fa6f3c0 6
+0xc35e5f 3
+}
+
+fn recover(a:*u8,size:i64,out:*u8,buf:*u8,mem:*u8) -> i64{
+ if size<64{return -1}
+ let h:*i64=a
+ let n:i64=h[1]
+ let op:i64=h[2]
+ let lag:i64=h[3]
+ let row:i64=h[4]
+ let m:i64=h[5]
+ let kind:i64=h[6]
+ if h[0]!=827346765||n<0||n>64000000||op<0||op>7||lag<=0||lag>64000000||row<=0||row>64000000||kind<0||kind>1||m<0||m>65000000{return -1}
+ if op==0{
+  if m!=n||codec(out,n,a+64,size-64,1,mem,kind)!=size-64{return -1}
+  if checksum(out,n)!=h[7]{return -1}
+  return n
+ }
+ if op==5{
+  if size!=n+64{return -1}
+  let mut i:i64=0
+  while i<n{out[i]=a[i+64]
+   i+=1}
+ }else{
+  if codec(buf,m,a+64,size-64,1,mem,kind)!=size-64{return -1}
+  if op==4{
+   if dictionary(out,buf,n,m,1,mem)!=m{return -1}
+  }else{
+   if op==6{
+    if m!=n+4*((n+1048575)/1048576){return -1}
+    if rotate(out,buf,n,1,mem)!=m{return -1}
+   }else{
+    if m!=n{return -1}
+    if op==7{let q:i64=words(out,buf,n,row,1)}else{
+     let z:i64=transform(out,buf,n,op,lag,row,1)
+    }
+   }
+  }
+ }
+ if checksum(out,n)!=h[7]{return -1}
+ return n
+}
+fn trial(x:*u8,n:i64,b:*u8,tmp:*u8,mem:*u8,op:i64,d:i64,row:i64,kind:i64) -> i64{
+ let mut m:i64=0
+ if op==4{m=dictionary(x,b,n,65000000,0,mem)}else{if op==6{m=rotate(x,b,n,0,mem)}else{
+  if op==7{m=words(x,b,n,row,0)}else{m=transform(x,b,n,op,d,row,0)}}}
+ if m<=0{return 99000000}
+ let len:i64=codec(b,m,tmp,n,0,mem,kind)
+ if len<=0{return 99000000}
+ return len
+}
+fn search(x:*u8,n:i64,h:*i64,b:*u8,tmp:*u8,mem:*u8,seed:i64,backup:*i64) -> i64{
+ let mut lag:i64=1
+ let mut row:i64=1
+ let mut i:i64=0
+ let mut first:i64=0
+ let mut stop:i64=n-9
+ if stop>1200000{stop=1200000}
+ while i<stop&&lag==1{
+  if i<90&&(x[i] as i64)==32&&(x[i+1] as i64)==87{
+   let mut j:i64=i+2
+   let mut value:i64=0
+   while j<i+8&&(x[j] as i64)>=48&&(x[j] as i64)<=57{
+    value=value*10+(x[j] as i64)-48
+    j+=1
+   }
+   if value>0&&value<16385{row=value}
+  }
+  if ((x[i] as i64)==70&&(x[i+1] as i64)==82&&(x[i+2] as i64)==65&&(x[i+3] as i64)==77&&(x[i+4] as i64)==69&&(x[i+5] as i64)==10)||((x[i] as i64)==48&&(x[i+1] as i64)==48&&(x[i+2] as i64)==100&&(x[i+3] as i64)==98){
+   if first==0{first=i}else{lag=i-first}
+  }
+  i+=1
+ }
+ let mut len:i64=n
+ if len>98304{len=98304}
+ if lag>1&&len<lag+32768&&n>=lag+32768{len=lag+32768}
+ let mut pos:i64=0
+ if len<n{pos=(seed*104729)%(n-len)}
+ let mut best:i64=99000000
+ let mut op:i64=0
+ h[2]=0
+ h[3]=1
+ h[4]=1
+ h[6]=0
+ while op<9{
+  let mut mode:i64=op
+  let mut stride:i64=1
+  let mut width:i64=row
+  let mut kind:i64=1
+  if op==0{kind=0}
+  if op==1{stride=lag}
+  if op==2&&width==1{width=512}
+  if op==3{stride=lag}
+  if op==4{kind=0}
+  if op==5{mode=0}
+  if op==6{mode=1}
+  if op==7{mode=2
+   width=1024}
+  if op==8{mode=3
+   stride=lag
+   width=row/2}
+  if (op!=3&&op!=8||lag>1&&width>0)&&(op!=6||lag>1){
+   let r:i64=trial(x+pos,len,b,tmp,mem,mode,stride,width,kind)
+   if r<best{
+    best=r
+    h[2]=mode
+    h[3]=stride
+    h[4]=width
+    h[6]=kind
+   }
+  }
+  op+=1
+ }
+ 
+ backup[2]=h[2]
+ backup[3]=h[3]
+ backup[4]=h[4]
+ backup[6]=h[6]
+ if len>1024&&lag==1{
+  let reduced:i64=trial(x+pos,len,b,tmp,mem,6,1,1,1)
+  if reduced<best{best=reduced
+   h[2]=6
+   h[3]=1
+   h[4]=1
+   h[6]=1}
+  let mut width:i64=16
+  let mut champion:i64=200000000
+  let mut elected:i64=1
+  if n>32768{
+   while width<=4096{
+    let mut j:i64=0
+    let mut energy:i64=0
+    while j<256{
+     let at:i64=8192+((seed*313+j*104729)%(n-8193))
+     let err:i64=magnitude((x[at] as i64)-(x[at-2*width] as i64))
+     energy+=err
+     j+=1
+    }
+    if energy<champion{champion=energy
+     elected=width}
+    width+=1
+   }
+  }
+  let mut turn:i64=0
+  while turn<3{
+   let mut stride:i64=1
+   let mut which:i64=7
+   if turn>0{stride=elected}
+   if turn==2{which=2
+    stride=elected*2}
+   let r:i64=trial(x+pos-pos%2,len,b,tmp,mem,which,1,stride,1)
+   if r<best{best=r
+    h[2]=which
+    h[3]=1
+    h[4]=stride
+    h[6]=1}
+   turn+=1
+  }
+ }
+ return best
+}
+
+

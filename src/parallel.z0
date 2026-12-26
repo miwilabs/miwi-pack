@@ -1,0 +1,219 @@
+// MOP2 independent frame groups. One displacement per frame, no cross-lane history.
+fn motion(raw:*u8,res:*u8,n:i64,lag:i64,width:i64,side:*u8,read:i64) -> i64{
+ let mut at:i64=lag
+ if at>n{at=n}
+ if read==0{copyto(res,raw,at)}else{copyto(raw,res,at)}
+ let mut j:i64=0
+ while at<n{
+  let mut count:i64=n-at
+  if count>lag{count=lag}
+  let mut best:i64=999999999
+  let mut choice:i64=0
+  let mut dist:i64=lag
+  let mut k:i64=0
+  while k<9{
+   let mut d:i64=lag
+   if k==1{d-=1}
+   if k==2{d+=1}
+   if k==3{d-=width}
+   if k==4{d+=width}
+   if k==5{d-=2}
+   if k==6{d+=2}
+   if k==7{d-=2*width}
+   if k==8{d+=2*width}
+   if d<=at&&d>=16{
+    if read==0{
+     let mut cost:i64=0
+     let mut p:i64=0
+     while p<count&&cost<best{
+      cost+=magnitude((raw[at+p] as i64)-(raw[at+p-d] as i64))
+      p+=count/128+1
+     }
+     if cost<best{best=cost
+      choice=k
+      dist=d}
+    }else{
+     if k==(side[j] as i64){dist=d
+      best=0}
+    }
+   }
+   k+=1
+  }
+  if best==999999999{return -1}
+  if read==0{
+   side[j]=choice as u8
+   subplane(res+at,raw+at,raw+at-dist,count)
+  }else{addplane(raw+at,res+at,raw+at-dist,count)}
+  at+=count
+  j+=1
+ }
+ return j
+}
+fn normalize(n:i64,model:*i64,f:*i16) -> i64{
+ let mut i:i64=0
+ if n==0{f[0]=4096 as i16
+  return 4096}
+ let mut used:i64=0
+ i=0
+ while i<256{if model[i]>0{used+=1}
+  i+=1}
+ let mut cumulative:i64=0
+ let mut carry:i64=0
+ i=0
+ while i<256{
+  let mut freq:i64=0
+  if model[i]>0{
+   let amount:i64=model[i]*(4096-used)+carry
+   freq=1+amount/n
+   carry=amount%n
+  }
+  f[i]=freq as i16
+  model[i]=(cumulative<<32)+freq
+  cumulative+=freq
+  i+=1
+ }
+ return cumulative
+}
+fn invertmodel(model:*i64,f:*i16) -> i64{
+ let mut i:i64=0
+ let mut pos:i64=0
+ while i<256{
+  let amount:i64=f[i] as i64
+  if amount<0||pos+amount>4096{return 0}
+  let mut j:i64=0
+  while j<amount{
+   model[pos]=(amount<<32)+(j<<8)+i
+   j+=1
+   pos+=1
+  }
+  i+=1
+ }
+ return pos
+}
+fn maketables(data:*u8,m:i64,t:*u8,meta:*u8,video:i64) -> i64{
+ if video==0{
+  histogram(data,m,t)
+  return normalize(m,t,meta)
+ }
+ vhist(data,m,t,data+m)
+ let mut i:i64=0
+ while i<9{
+  let sub:*i64=t+2048*i
+  let mut sum:i64=0
+  let mut j:i64=0
+  while j<256{sum+=sub[j]
+   j+=1}
+  if normalize(sum,sub,meta+512*i)!=4096{return 0}
+  i+=1
+ }
+ return 4096
+}
+fn unlane(out:*u8,buf:*u8,n:i64,lag:i64,width:i64,model:*i64,a:*u8,sz:i64) -> i64{
+ let h:*i64=a
+ if sz<24||sz!=h[0]{return 0}
+ if h[2]==0{
+  if sz!=24+n{return 0}
+  copyto(out,a+24,n)
+ }else{
+  if h[2]<1||sz<540{return 0}
+  let mut side:i64=0
+  let mut data:*u8=out
+  let mut m:i64=n
+  let mode:i64=h[2]&255
+  if mode!=1{
+   m=h[2]>>8
+   if lag!=0||m<=0||m>n||(mode!=2&&mode!=3){return 0}
+   data=buf
+  }else{if h[2]!=1{return 0}}
+  if lag>0{side=(n-1)/lag+4096
+   data=buf}
+  if sz<540+side{return 0}
+  if lag>0{
+   let table:*u8=model
+   let mut index:i64=0
+   while index<9{
+    if invertmodel(table+32768*index,a+24+index*512)!=4096{return 0}
+    index+=1
+   }
+   if vread(data,m,a+536+side,model,sz-536-side)!=1{return 0}
+  }else{
+   if invertmodel(model,a+24)!=4096||readans(data,m,a+536,model,sz-536)!=1{return 0}
+  }
+  if mode==2&&expandlz(buf,m,out,n)!=1{return 0}
+  if mode==3&&(n%2!=0||undelta16(buf,m,out,n)!=1){return 0}
+  if lag>0&&motion(out,buf,n,lag,width,a+4632,1)!=side-4096{return 0}
+ }
+ if checksum(out,n)!=h[1]{return 0}
+ return 1
+}
+fn worker(job:*i64) -> i64{
+ let src:*u8=job[0]
+ let n:i64=job[1]
+ let lag:i64=job[2]
+ let width:i64=job[3]
+ let buf:*u8=job[4]
+ let out:*u8=job[5]
+ let arc:*u8=job[6]
+ let model:*i64=job[7]
+ if job[8]==1{
+  job[9]=unlane(out,buf,n,lag,width,model,arc,job[10])
+  return 0
+ }
+ let mut data:*u8=src
+ let meta:*u8=job[11]
+ let mut side:i64=0
+ if lag>0{
+  data=buf
+  side=motion(src,buf,n,lag,width,meta+4632,0)
+  if side<0{return 1}
+  side+=4096
+ }
+ let mut m:i64=n
+ let mut choice:i64=1
+ if lag==0{
+  let size:i64=tokenize(src,n,buf,job[13])
+  if size!=0&&magnitude(size)<n{
+   data=buf
+   m=magnitude(size)
+   choice=2+(m<<8)
+   if size<0{choice+=1}
+  }
+ }
+ let end:*u8=arc+n+4096
+ let mut start:i64=0
+ if n>516+side&&maketables(data,m,model,meta+24,lag)==4096{
+  if lag>0{start=vemit(data,m,end,model)}else{start=emitans(data,m,end,model)}
+ }
+ let mut a:*u8=end-n-24
+ let mut flag:i64=0
+ if start>0&&((end as i64)-start)+512+side<n{
+  a=start-536-side
+  copyto(a+24,meta+24,512+side)
+  flag=choice
+ }else{copyto(a+24,src,n)}
+ let h:*i64=a
+ h[0]=(end as i64)-(a as i64)
+ h[1]=checksum(src,n)
+ h[2]=flag
+ if unlane(out,buf,n,lag,width,model,a,h[0])!=1||samebytes(src,out,n)!=1{return 2}
+ job[6]=a as i64
+ job[10]=h[0]
+ job[9]=1
+ return 0
+}
+// RCX job becomes R9. Slot 100 addresses worker above.
+fn launchlane(job:*i64) -> i64 native64{
+0x894938ec8348 6
+0x4cd231c931c9 6
+0x058d 2
+100 0
+0x202444c748 5
+0 4
+0x282444c748 5
+0 4
+7 0
+0xc338c48348 5
+}
+
+
+

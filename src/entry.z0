@@ -1,0 +1,14 @@
+export fn service(w:*u8) -> i64{
+ let mut n:i64=0
+ while n<64000065{
+  let mut cap:i64=64000065-n
+  if cap>1048576{cap=1048576}
+  if commit(w+n,cap)==0{return 28}
+  let m:i64=channel(w+n,cap,0)
+  if m<=0{cap=0}else{n+=m}
+  if cap==0{return finish(w,n,DECODER,RUNSEED)}
+ }
+ return 7
+}
+
+

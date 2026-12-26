@@ -1,0 +1,151 @@
+// Modulo 16-bit differencing with two independent byte planes.
+fn words(source:*u8,buf:*u8,n:i64,width:i64,reverse:i64) -> i64{
+ let src:*i16=source
+ let mut i:i64=0
+ let len:i64=n/2
+ while i<len{
+  let mut g:i64=0
+  if i>0{g=(src[i-1] as i64)&65535}
+  if i>width{
+   let a:i64=(src[i-width] as i64)&65535
+   let b:i64=(src[i-width-1] as i64)&65535
+   if magnitude(a-b)<magnitude(g-b){g=(3*g+a)/4}else{g=(3*a+g)/4}
+  }
+  if reverse==0{
+   let mut d:i64=(((src[i] as i64)-g+32768)&65535)-32768
+   if d<0{d=0-2*d-1}else{d=d*2}
+   buf[i]=(d&255) as u8
+   buf[i+len]=(d>>8) as u8
+  }else{
+   let mut d:i64=(buf[i] as i64)+((buf[i+len] as i64)<<8)
+   if (d&1)==1{d=0-(d+1)/2}else{d=d/2}
+   src[i]=((d+g)&65535) as i16
+  }
+  i+=1
+ }
+ if n%2==1{
+  if reverse==0{buf[n-1]=source[n-1]}else{source[n-1]=buf[n-1]}
+ }
+ return n
+}
+// Stable cyclic suffix sorting by prefix doubling. Move-to-front length = 256.
+fn rotateblock(raw:*u8,buf:*u8,n:i64,reverse:i64,mem:*u8) -> i64{
+ let order:*i32=mem
+ let mut rank:*i32=mem+4200000
+ let mut next:*i32=mem+8400000
+ let bins:*i32=mem+12600000
+ let list:*u8=mem+16800000
+ let idx:*i32=buf
+ let mut i:i64=0
+ while i<256{
+  bins[i]=0 as i32
+  list[i]=i as u8
+  i+=1
+ }
+ i=0
+ while i<n{
+  let mut v:i64=0
+  if reverse==0{v=raw[i] as i64}else{
+   let mut k:i64=buf[4+i] as i64
+   v=list[k] as i64
+   while k>0{
+    list[k]=list[k-1]
+    k-=1
+   }
+   list[0]=v as u8
+  }
+  rank[i]=v as i32
+  bins[v]=((bins[v] as i64)+1) as i32
+  i+=1
+ }
+ let mut span:i64=0
+ let mut classes:i64=256
+ let mut more:i64=1
+ while more==1{
+  let mut total:i64=0
+  i=0
+  while i<classes{
+   let x:i64=bins[i] as i64
+   bins[i]=total as i32
+   total+=x
+   i+=1
+  }
+  i=0
+  while i<n{
+   let mut p:i64=i
+   if span>0{
+    p=(order[i] as i64)-span
+    if p<0{p+=n}
+   }
+   let v:i64=rank[p] as i64
+   let where:i64=bins[v] as i64
+   next[where]=p as i32
+   bins[v]=(where+1) as i32
+   i+=1
+  }
+  if reverse!=0{
+   let mut ptr:i64=idx[0] as i64
+   if ptr<0||ptr>=n{return -1}
+   i=0
+   while i<n{
+    ptr=next[ptr] as i64
+    raw[i]=(rank[ptr] as i64) as u8
+    i+=1
+   }
+   return n+4
+  }
+  i=0
+  while i<n{
+   order[i]=next[i]
+   bins[i]=0 as i32
+   i+=1
+  }
+  i=0
+  classes=0
+  let mut last:i64=0-1
+  let mut other:i64=0-1
+  while i<n{
+   let p:i64=order[i] as i64
+   let a:i64=rank[p] as i64
+   let b:i64=rank[(p+span)%n] as i64
+   if a!=last||b!=other{classes+=1}
+   bins[classes-1]=((bins[classes-1] as i64)+1) as i32
+   next[p]=(classes-1) as i32
+   last=a
+   other=b
+   i+=1
+  }
+  let temp:*i32=rank
+  rank=next
+  next=temp
+  if span==0{span=1}else{span=span*2}
+  if span>=n||classes==n{more=0}
+ }
+ i=0
+ while i<n{
+  let mut p:i64=order[i] as i64
+  if p==0{idx[0]=i as i32
+   p=n}
+  let x:i64=raw[p-1] as i64
+  let mut k:i64=0
+  while (list[k] as i64)!=x{k+=1}
+  buf[i+4]=k as u8
+  while k>0{list[k]=list[k-1]
+   k-=1}
+  list[0]=x as u8
+  i+=1
+ }
+ return n+4
+}
+fn rotate(raw:*u8,buf:*u8,n:i64,reverse:i64,mem:*u8) -> i64{
+ let mut i:i64=0
+ let mut j:i64=0
+ while i<n{
+  let mut count:i64=n-i
+  if count>1048576{count=1048576}
+  if rotateblock(raw+i,buf+j,count,reverse,mem)<0{return -1}
+  i+=count
+  j+=count+4
+ }
+ return j
+}

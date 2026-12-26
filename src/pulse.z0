@@ -1,0 +1,111 @@
+// Eight lanes for large inputs. The header determines each raw length.
+fn pulse(w:*u8,len:i64,read:i64) -> i64{
+ let mut n:i64=len
+ let mut lag:i64=0
+ let mut width:i64=0
+ let base:*u8=w+280000000
+ if commit(base,3100000)==0{return 28}
+ let mut head:*i64=base
+ if read==1{
+  if len<32{return 4}
+  head=w
+  if head[0]!=844123981{return finish(w,len,1,42)}
+  n=head[1]
+  lag=head[2]
+  width=head[3]
+  if n<0||n>64000000||lag<0||lag>64000000||width<0||width>16384{return 4}
+  if lag!=0&&lag<4096{return 4}
+ }else{
+  if n>64000000{return 7}
+  if n>4096&&(w[0] as i64)==89&&(w[1] as i64)==85&&(w[2] as i64)==86{
+   let mut i:i64=0
+   let mut first:i64=0
+   while i<n-9&&i<1200000&&lag==0{
+    if i<90&&(w[i] as i64)==32&&(w[i+1] as i64)==87{
+     let mut j:i64=i+2
+     while j<i+7&&(w[j] as i64)>=48&&(w[j] as i64)<=57{
+      width=width*10+(w[j] as i64)-48
+      j+=1
+     }
+     if width>16384{width=0}
+    }
+    if (w[i] as i64)==70&&(w[i+1] as i64)==82&&(w[i+2] as i64)==65&&(w[i+3] as i64)==77&&(w[i+4] as i64)==69&&(w[i+5] as i64)==10{
+     if first==0{first=i}else{lag=i-first}
+    }
+    i+=1
+   }
+   if lag<4096{lag=0}
+  }
+  head[0]=844123981
+  head[1]=n
+  head[2]=lag
+  head[3]=width
+ }
+ let mut lanes:i64=8
+ if lag>0{lanes=4}
+ if n<524288{lanes=1}
+ if commit(w+330000000,n+64)==0{return 28}
+ if commit(w+140000000,2*n+64)==0{return 28}
+ if read==0&&commit(w+70000000,n+40000)==0{return 28}
+ let mut pos:i64=32
+ let mut k:i64=0
+ while k<lanes{
+  let off:i64=(n*k)/lanes
+  let amount:i64=(n*(k+1))/lanes-off
+  let p:*u8=base+4096+k*370000
+  let q:*i64=p
+  q[0]=(w+off) as i64
+  q[1]=amount
+  q[2]=lag
+  q[3]=width
+  q[4]=(w+140000000+2*off) as i64
+  q[5]=(w+330000000+off) as i64
+  q[6]=(w+70000000+off+4096*k) as i64
+  q[7]=(p+4096) as i64
+  q[13]=(w+300000000+800000*k) as i64
+  if read==0&&lag==0&&commit(w+300000000+800000*k,800000)==0{return 28}
+  q[8]=read
+  q[9]=0
+  q[11]=(p+310000) as i64
+  if read==1{
+   if pos+24>len{return 4}
+   let h:*i64=w+pos
+   if h[0]<24||h[0]>amount+24||pos+h[0]>len{return 4}
+   q[6]=(w+pos) as i64
+   q[10]=h[0]
+   pos+=h[0]
+  }
+  k+=1
+ }
+ if read==1&&pos!=len{return 4}
+ k=0
+ while k<lanes{
+  let q:*i64=base+4096+k*370000
+  q[12]=0
+  if k+1<lanes{q[12]=launchlane(q)}
+  if q[12]==0{worker(q)}
+  k+=1
+ }
+ k=0
+ while k<lanes{
+  let q:*i64=base+4096+k*370000
+  if q[12]!=0{
+   if waitlane(q[12])!=0{return 6}
+   closelane(q[12])
+  }
+  if q[9]!=1{return 5}
+  k+=1
+ }
+ if read==1{return sendall(w+330000000,n)}
+ if sendall(base,32)!=0{return 9}
+ k=0
+ while k<lanes{
+  let q:*i64=base+4096+k*370000
+  if sendall(q[6],q[10])!=0{return 9}
+  k+=1
+ }
+ return 0
+}
+
+
+

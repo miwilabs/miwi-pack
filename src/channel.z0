@@ -1,0 +1,25 @@
+tier kernel
+cap net.none
+fn channel(buf:*u8,n:i64,write:i64) -> i64 native64{
+0x894848ec8348 6 0x54894830244c 6 0x244489443824 6 0xfffffff6b940 6 0xc12944 3 
+0 0
+0x548b48c18948 6 0x24448b443024 6 0x28244c8d4c38 6 0x00202444c748 6 0x44c748000000 6 0x000000002824 6 0x750040247c83 6 0x08 1
+1 0
+0x06eb 2
+2 0
+0x83482824448b 6 0xc348c4 3
+}
+// Windows x64 VirtualAlloc(address, bytes, MEM_COMMIT, PAGE_READWRITE)
+fn commit(p:*u8,n:i64) -> i64 native64{
+0x28ec8348 4
+0x00001000b841 6
+0x00000004b941 6
+6 0
+0xc328c48348 5
+}
+fn releasepages(p:*u8,n:i64) -> i64 native64{
+0x28ec8348 4
+0x00004000b841 6
+9 0
+0xc328c48348 5
+}
