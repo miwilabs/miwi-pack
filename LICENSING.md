@@ -1,4 +1,4 @@
-MIWI Pack Prism 0.3.0
+MIWI Pack Prism 0.3.1
 LABS by MIWI
 
 New Prism code and changes to the compressor, decoder, desktop, installer,
@@ -12,3 +12,5 @@ The baseline is https://github.com/miwilabs/miwi-pack/tree/v0.2.0-preview.
 Files modified since that tag include build.ps1, src/parallel.z0,
 src/pulse.z0, windows/Pack.cs, windows/Test.cs, windows/installer.ps1
 and README.md. The new Prism modules are src/sparse.z0 and src/triples.z0.
+
+The MIWI crest identifies the app. No trademark rights are granted.

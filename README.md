@@ -4,11 +4,11 @@ An experimental, offline lossless compressor for Windows x64. Pack handles one f
 
 ## Install
 
-[Download the Windows installer (0.3.0 preview)](https://github.com/miwilabs/miwi-pack/raw/refs/heads/main/downloads/MIWI-Pack-Prism-0.3.0-x64.msi) · [SHA-256](downloads/SHA256SUMS.txt)
+[Download the Windows installer (0.3.1 preview)](https://github.com/miwilabs/miwi-pack/raw/refs/heads/main/downloads/MIWI-Pack-Prism-0.3.1-x64.msi) · [SHA-256](downloads/SHA256SUMS.txt)
 
-Prism is **source-available for noncommercial use**. Review [the terms](LICENSING.md) before installing. The installer replaces the 0.2.0 preview for the current user. Keep the previous installer if you need that edition. The preview MSI is **unsigned**. Windows may warn about an unknown publisher. Review the source and build it locally if you prefer. The MSI installs for the current user. Remove it through Windows Installed apps.
+Prism is **source-available for noncommercial use**. Review [the terms](LICENSING.md) before installing. The installer replaces the 0.2.0 or 0.3.0 preview for the current user. Keep the previous installer if you need that edition. The preview MSI is **unsigned**. Windows may warn about an unknown publisher. Review the source and build it locally if you prefer. The MSI installs for the current user. Remove it through Windows Installed apps.
 
-1. Launch MIWI Pack from Start or right-click a file in Explorer. Windows 11 may put the commands under **Show more options**.
+1. Launch MIWI Pack Prism from Start and drop one file into the window, or right-click a file in Explorer. Windows 11 may put the commands under **Show more options**.
 2. Choose **Compress**, **Compress with password**, or **Restore**. Confirm in the app.
 3. Look beside the original for a .mop or .mopx archive. Restoration adds .restored to the archive name. Rename the result as needed.
 

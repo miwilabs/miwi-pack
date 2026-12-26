@@ -9,7 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 
-[assembly:System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.3.1.0")]
 [assembly:System.Reflection.AssemblyProduct("MIWI Pack Prism")]
 
 public static class Archive {
@@ -127,8 +127,24 @@ class PackWindow : Form {
         AutoScaleMode=AutoScaleMode.Dpi; ClientSize=new Size(596,390); StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=false; BackColor=Color.White;
         var title=new Label(); title.Font=new Font("Segoe UI",19,FontStyle.Bold);
-        Place(title,26,16,550,46,"MIWI Pack Prism");
-        Place(new Label(),29,66,545,24,"Lossless compression   /   Offline   /   64 MB limit   /   Noncommercial edition");
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        var badge=new PictureBox {Image=new Icon(Icon,48,48).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.FromArgb(12,42,45)};
+        Place(badge,30,12,48,48,"");
+        title.ForeColor=Color.FromArgb(12,55,55);
+        Place(title,88,14,475,44,"MIWI Pack Prism");
+        AllowDrop=true;
+        DragEnter+=(s,e)=>{
+            var names=e.Data.GetData(DataFormats.FileDrop) as string[];
+            e.Effect=!busy && names!=null && names.Length==1 && File.Exists(names[0]) ? DragDropEffects.Copy : DragDropEffects.None;
+        };
+        DragDrop+=(s,e)=>{
+            var names=e.Data.GetData(DataFormats.FileDrop) as string[];
+            if(busy || names==null || names.Length!=1 || !File.Exists(names[0]))return;
+            pathBox.Text=names[0];
+            var ext=Path.GetExtension(names[0]).ToLowerInvariant();
+            mode.SelectedIndex=ext==".mop" || ext==".mopx"?2:mode.SelectedIndex==1?1:0;
+        };
+        Place(new Label(),29,66,545,24,"Drop a file here    /    Offline    /    64 MB limit    /    Noncommercial edition");
         Place(pathBox,30,103,431,30,args.Length==2?args[1]:"");
         Place(browse,470,100,96,32,"Browse...");
         mode.DropDownStyle=ComboBoxStyle.DropDownList;

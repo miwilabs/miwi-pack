@@ -13,6 +13,6 @@ foreach($name in 'Pulse','Restore'){
  cmd /d /c "out\compiler.exe <out\$name.z0 >out\$name.exe"
  if($LASTEXITCODE){throw "$name build error $LASTEXITCODE"}
 }
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /out:out\MiwiPack.exe windows\Pack.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:windows\Prism.ico /platform:x64 /optimize+ /out:out\MiwiPack.exe windows\Pack.cs
 if($LASTEXITCODE){throw 'Desktop build failed'}
 & .\windows\installer.ps1

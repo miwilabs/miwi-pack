@@ -1,9 +1,9 @@
-# Modified for Prism 0.3.0. Original under Apache-2.0. Changes under PolyForm-Noncommercial-1.0.0.
+# Modified for Prism 0.3.1. Original under Apache-2.0. Changes under PolyForm-Noncommercial-1.0.0.
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot\..\out"
 try{
 $wi=New-Object -ComObject WindowsInstaller.Installer
-$dest="$pwd\MIWI-Pack-Prism-0.3.0-x64.msi"
+$dest="$pwd\MIWI-Pack-Prism-0.3.1-x64.msi"
 $db=$wi.OpenDatabase($dest,3)
 function Invoke-MsiSql([string]$sql) {
   $view=$db.OpenView($sql)
@@ -32,10 +32,10 @@ $summary.Property(14)=500
 $summary.Property(15)=10
 $summary.Persist()
 New-MsiTable Property 'Property:CHAR(72) NOT NULL,Value:CHAR(0) NOT NULL' Property
-$props=@{ProductName='MIWI Pack Prism';Manufacturer='LABS by MIWI';ProductVersion='0.3.0';ProductLanguage='1033';ProductCode='{73F0C019-A67F-480B-A5BB-81B1428238C0}';UpgradeCode='{3D1F4832-F79D-471A-AD86-29EB56E35D12}';ARPNOMODIFY='1';ARPNOREPAIR='1'}
+$props=@{ProductName='MIWI Pack Prism';Manufacturer='LABS by MIWI';ProductVersion='0.3.1';ProductLanguage='1033';ProductCode='{7FDBB93A-261D-4D1B-83D2-10D2AD80EB55}';UpgradeCode='{3D1F4832-F79D-471A-AD86-29EB56E35D12}';ARPNOMODIFY='1';ARPNOREPAIR='1'}
 foreach($k in $props.Keys){Add-MsiRow Property @($k,$props[$k])}
 New-MsiTable Upgrade 'UpgradeCode:CHAR(38) NOT NULL,VersionMin:CHAR(20),VersionMax:CHAR(20),Language:CHAR(255),Attributes:LONG NOT NULL,Remove:CHAR(255),ActionProperty:CHAR(72) NOT NULL' 'UpgradeCode~, ~VersionMin~, ~VersionMax~, ~Language~, ~Attributes'
-Add-MsiRow Upgrade @($props.UpgradeCode,'0.2.0','0.3.0',$null,256,$null,'OLDPACK')
+Add-MsiRow Upgrade @($props.UpgradeCode,'0.2.0','0.3.1',$null,256,$null,'OLDPACK')
 Add-MsiRow Property @('SecureCustomProperties','OLDPACK')
 New-MsiTable Directory 'Directory:CHAR(72) NOT NULL,Directory_Parent:CHAR(72),DefaultDir:CHAR(255) NOT NULL' Directory
 Add-MsiRow Directory @('TARGETDIR',$null,'SourceDir')
